@@ -24,7 +24,7 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
           script: |
-            cd /path/to/deployment/directory
+            cd /opt/msr-backend
 
             git pull origin main
 
