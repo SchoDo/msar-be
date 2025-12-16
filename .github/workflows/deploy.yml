@@ -16,18 +16,28 @@ jobs:
         with:
           lfs: true
 
-      - name: Copy files to server
-        uses: appleboy/scp-action@v0.1.7
+      - name: Deploy to server via rsync
+        uses: appleboy/ssh-action@v1.0.0
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USERNAME }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
-          source: "main.py,requirements.txt,Dockerfile,docker-compose.yml,data/"
-          target: "/opt/msr-backend"
-          overwrite: true
+          script: |
+            mkdir -p /opt/msr-backend
 
-      - name: Deploy to VPC Server
+      - name: Copy files via rsync
+        run: |
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > /tmp/ssh_key
+          chmod 600 /tmp/ssh_key
+          rsync -avz -e "ssh -i /tmp/ssh_key -o StrictHostKeyChecking=no -p ${{ secrets.SSH_PORT || 22 }}" \
+            --exclude '.git' \
+            --exclude '.github' \
+            --exclude '__pycache__' \
+            ./ ${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:/opt/msr-backend/
+          rm -f /tmp/ssh_key
+
+      - name: Deploy application
         uses: appleboy/ssh-action@v1.0.0
         with:
           host: ${{ secrets.SSH_HOST }}
