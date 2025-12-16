@@ -16,6 +16,17 @@ jobs:
         with:
           lfs: true
 
+      - name: Copy files to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          source: "main.py,requirements.txt,Dockerfile,docker-compose.yml,data/"
+          target: "/opt/msr-backend"
+          overwrite: true
+
       - name: Deploy to VPC Server
         uses: appleboy/ssh-action@v1.0.0
         with:
@@ -25,8 +36,6 @@ jobs:
           port: ${{ secrets.SSH_PORT || 22 }}
           script: |
             cd /opt/msr-backend
-
-            git pull origin main
 
             docker-compose down
 
