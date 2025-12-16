@@ -2,14 +2,20 @@ import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List
 import logging
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="BERT Lyrics Similarity Search")
+app = FastAPI(
+    title="BERT Lyrics Similarity Search",
+    description="API for finding similar lyrics using BERT embeddings and cosine similarity",
+    version="1.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc"
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -31,29 +37,65 @@ async def load_embeddings():
 
 
 class SearchQuery(BaseModel):
-    query_vector: List[float]
-    top_k: int = 10
+    query_vector: List[float] = Field(
+        ...,
+        description="768-dimensional BERT embedding vector",
+        min_length=768,
+        max_length=768
+    )
+    top_k: int = Field(
+        default=10,
+        description="Number of top similar results to return",
+        ge=1,
+        le=100
+    )
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "query_vector": [0.1] * 768,
+                "top_k": 10
+            }
+        }
 
 
 class SearchResult(BaseModel):
-    id: str
-    similarity: float
+    id: str = Field(..., description="Song ID")
+    similarity: float = Field(..., description="Cosine similarity score (0-1)")
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "id": "h48f46ZsT9h0Z5Dm",
+                "similarity": 0.98
+            }
+        }
 
 
-@app.get("/")
+@app.get("/", tags=["General"])
 async def root():
+    """Root endpoint returning API information"""
     return {"message": "BERT Lyrics Similarity Search API", "status": "running"}
 
 
-@app.get("/health")
+@app.get("/health", tags=["General"])
 async def health():
+    """Health check endpoint"""
     if embeddings_df is None:
         raise HTTPException(status_code=503, detail="Embeddings not loaded")
     return {"status": "healthy", "embeddings_count": len(embeddings_df)}
 
 
-@app.post("/search", response_model=List[SearchResult])
+@app.post("/search", response_model=List[SearchResult], tags=["Search"])
 async def search(query: SearchQuery):
+    """
+    Find similar lyrics using cosine similarity
+
+    - **query_vector**: 768-dimensional BERT embedding vector
+    - **top_k**: Number of similar results to return (1-100)
+
+    Returns a list of song IDs with their similarity scores (0-1).
+    """
     if embeddings_df is None:
         raise HTTPException(status_code=503, detail="Embeddings not loaded")
 
