@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import List
 import logging
+from sentence_transformers import SentenceTransformer
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -26,22 +27,26 @@ app.add_middleware(
 )
 
 embeddings_df = None
+model = None
 
 
 @app.on_event("startup")
 async def load_embeddings():
-    global embeddings_df
+    global embeddings_df, model
+    logger.info("Loading BERT model...")
+    model = SentenceTransformer('bert-base-nli-mean-tokens')
+    logger.info("BERT model loaded")
+
     logger.info("Loading embeddings...")
     embeddings_df = pd.read_csv("data/id_lyrics_bert_mmsr.tsv", sep="\t")
     logger.info(f"Loaded {len(embeddings_df)} embeddings")
 
 
 class SearchQuery(BaseModel):
-    query_vector: List[float] = Field(
+    query_text: str = Field(
         ...,
-        description="768-dimensional BERT embedding vector",
-        min_length=768,
-        max_length=768
+        description="Text query to search for similar lyrics",
+        min_length=1
     )
     top_k: int = Field(
         default=10,
@@ -53,7 +58,7 @@ class SearchQuery(BaseModel):
     class Config:
         json_schema_extra = {
             "example": {
-                "query_vector": [0.1] * 768,
+                "query_text": "I love you so much",
                 "top_k": 10
             }
         }
@@ -91,19 +96,16 @@ async def search(query: SearchQuery):
     """
     Find similar lyrics using cosine similarity
 
-    - **query_vector**: 768-dimensional BERT embedding vector
+    - **query_text**: Text query to search for similar lyrics
     - **top_k**: Number of similar results to return (1-100)
 
     Returns a list of song IDs with their similarity scores (0-1).
     """
-    if embeddings_df is None:
-        raise HTTPException(status_code=503, detail="Embeddings not loaded")
+    if embeddings_df is None or model is None:
+        raise HTTPException(status_code=503, detail="Model not loaded")
 
-    if len(query.query_vector) != 768:
-        raise HTTPException(
-            status_code=400, detail="Query vector must have 768 dimensions")
-
-    query_vector = np.array(query.query_vector)
+    # Embed the query text
+    query_vector = model.encode(query.query_text)
     query_norm = np.linalg.norm(query_vector)
 
     if query_norm == 0:
