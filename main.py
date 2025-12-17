@@ -27,12 +27,14 @@ app.add_middleware(
 )
 
 embeddings_df = None
+info_df = None
+url_df = None
 model = None
 
 
 @app.on_event("startup")
 async def load_embeddings():
-    global embeddings_df, model
+    global embeddings_df, info_df, url_df, model
     logger.info("Loading BERT model...")
     model = SentenceTransformer('bert-base-nli-mean-tokens')
     logger.info("BERT model loaded")
@@ -40,6 +42,14 @@ async def load_embeddings():
     logger.info("Loading embeddings...")
     embeddings_df = pd.read_csv("data/id_lyrics_bert_mmsr.tsv", sep="\t")
     logger.info(f"Loaded {len(embeddings_df)} embeddings")
+
+    logger.info("Loading song information...")
+    info_df = pd.read_csv("data/id_information_mmsr.tsv", sep="\t")
+    logger.info(f"Loaded {len(info_df)} song info records")
+
+    logger.info("Loading URLs...")
+    url_df = pd.read_csv("data/id_url_mmsr.tsv", sep="\t")
+    logger.info(f"Loaded {len(url_df)} URL records")
 
 
 class SearchQuery(BaseModel):
@@ -67,12 +77,20 @@ class SearchQuery(BaseModel):
 class SearchResult(BaseModel):
     id: str = Field(..., description="Song ID")
     similarity: float = Field(..., description="Cosine similarity score (0-1)")
+    artist: str = Field(None, description="Artist name")
+    song: str = Field(None, description="Song name")
+    album_name: str = Field(None, description="Album name")
+    url: str = Field(None, description="YouTube URL")
 
     class Config:
         json_schema_extra = {
             "example": {
                 "id": "h48f46ZsT9h0Z5Dm",
-                "similarity": 0.98
+                "similarity": 0.98,
+                "artist": "Taylor Swift",
+                "song": "Love Story",
+                "album_name": "Fearless",
+                "url": "https://www.youtube.com/watch?v=..."
             }
         }
 
@@ -125,13 +143,30 @@ async def search(query: SearchQuery):
 
     top_k_indices = np.argsort(similarities)[::-1][:query.top_k]
 
-    results = [
-        SearchResult(
-            id=embeddings_df.iloc[idx]["id"],
-            similarity=float(similarities[idx])
+    results = []
+    for idx in top_k_indices:
+        song_id = embeddings_df.iloc[idx]["id"]
+
+        # Get song info
+        info_row = info_df[info_df["id"] == song_id]
+        artist = info_row["artist"].values[0] if len(info_row) > 0 else None
+        song = info_row["song"].values[0] if len(info_row) > 0 else None
+        album_name = info_row["album_name"].values[0] if len(info_row) > 0 else None
+
+        # Get URL
+        url_row = url_df[url_df["id"] == song_id]
+        url = url_row["url"].values[0] if len(url_row) > 0 else None
+
+        results.append(
+            SearchResult(
+                id=song_id,
+                similarity=float(similarities[idx]),
+                artist=artist,
+                song=song,
+                album_name=album_name,
+                url=url
+            )
         )
-        for idx in top_k_indices
-    ]
 
     return results
 
