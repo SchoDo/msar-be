@@ -20,7 +20,11 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "https://msr-frontend.vercel.app",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -151,7 +155,8 @@ async def search(query: SearchQuery):
         info_row = info_df[info_df["id"] == song_id]
         artist = info_row["artist"].values[0] if len(info_row) > 0 else None
         song = info_row["song"].values[0] if len(info_row) > 0 else None
-        album_name = info_row["album_name"].values[0] if len(info_row) > 0 else None
+        album_name = info_row["album_name"].values[0] if len(
+            info_row) > 0 else None
 
         # Get URL
         url_row = url_df[url_df["id"] == song_id]
@@ -172,4 +177,4 @@ async def search(query: SearchQuery):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=3000)
