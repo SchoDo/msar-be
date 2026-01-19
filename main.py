@@ -59,58 +59,58 @@ async def load_embeddings():
     logger.info("BERT model loaded")
 
     logger.info("Loading embeddings...")
-    l_df = pd.read_csv("app/data/id_lyrics_bert_mmsr.tsv",
+    l_df = pd.read_csv("data/id_lyrics_bert_mmsr.tsv",
                        sep="\t", header=0, index_col=0).sort_index()
     logger.info(f"Loaded {len(l_df)} lyrics embeddings")
-    a_df = pd.read_csv("app/data/id_mfcc_bow_mmsr.tsv",
+    a_df = pd.read_csv("data/id_mfcc_bow_mmsr.tsv",
                        sep="\t", header=0, index_col=0).sort_index()
     logger.info(f"Loaded {len(a_df)} audio embeddings")
-    v_df = pd.read_csv("app/data/id_vgg19_mmsr.tsv", sep="\t",
+    v_df = pd.read_csv("data/id_vgg19_mmsr.tsv", sep="\t",
                        header=0, index_col=0).sort_index()
     logger.info(f"Loaded {len(v_df)} video embeddings")
 
     logger.info("Loading nn embeddings...")
-    nn_l_df = pd.read_csv("app/data/nn/lyrics.tsv", sep="\t",
+    nn_l_df = pd.read_csv("data/nn/lyrics.tsv", sep="\t",
                           header=0, index_col=0).sort_index()
-    nn_a_df = pd.read_csv("app/data/nn/audio.tsv", sep="\t",
+    nn_a_df = pd.read_csv("data/nn/audio.tsv", sep="\t",
                           header=0, index_col=0).sort_index()
-    nn_v_df = pd.read_csv("app/data/nn/video.tsv", sep="\t",
+    nn_v_df = pd.read_csv("data/nn/video.tsv", sep="\t",
                           header=0, index_col=0).sort_index()
-    nn_la1_df = pd.read_csv("app/data/nn/la1.tsv",
+    nn_la1_df = pd.read_csv("data/nn/la1.tsv",
                             sep="\t", header=0, index_col=0).sort_index()
-    nn_la2_df = pd.read_csv("app/data/nn/la2.tsv",
+    nn_la2_df = pd.read_csv("data/nn/la2.tsv",
                             sep="\t", header=0, index_col=0).sort_index()
-    nn_lv1_df = pd.read_csv("app/data/nn/lv1.tsv",
+    nn_lv1_df = pd.read_csv("data/nn/lv1.tsv",
                             sep="\t", header=0, index_col=0).sort_index()
-    nn_lv2_df = pd.read_csv("app/data/nn/lv2.tsv",
+    nn_lv2_df = pd.read_csv("data/nn/lv2.tsv",
                             sep="\t", header=0, index_col=0).sort_index()
-    nn_av1_df = pd.read_csv("app/data/nn/av1.tsv",
+    nn_av1_df = pd.read_csv("data/nn/av1.tsv",
                             sep="\t", header=0, index_col=0).sort_index()
-    nn_av2_df = pd.read_csv("app/data/nn/av2.tsv",
+    nn_av2_df = pd.read_csv("data/nn/av2.tsv",
                             sep="\t", header=0, index_col=0).sort_index()
     logger.info("Loaded nn embeddings")
 
     logger.info("Loading song information...")
     info_df = pd.read_csv(
-        "app/data/id_information_mmsr.tsv", sep="\t").sort_index()
+        "data/id_information_mmsr.tsv", sep="\t").sort_index()
     logger.info(f"Loaded {len(info_df)} song info records")
 
     logger.info("Loading URLs...")
-    url_df = pd.read_csv("app/data/id_url_mmsr.tsv", sep="\t").sort_index()
+    url_df = pd.read_csv("data/id_url_mmsr.tsv", sep="\t").sort_index()
     logger.info(f"Loaded {len(url_df)} URL records")
 
     logger.info("Loading genres...")
-    genre_df = pd.read_csv("app/data/id_genres_mmsr.tsv",
+    genre_df = pd.read_csv("data/id_genres_mmsr.tsv",
                            sep="\t", converters={'genre': pd.eval}).sort_index()
     logger.info(f"Loaded {len(genre_df)} genre records")
 
     logger.info("Loading meta...")
-    meta_df = pd.read_csv("app/data/id_metadata_mmsr.tsv",
+    meta_df = pd.read_csv("data/id_metadata_mmsr.tsv",
                           sep="\t", header=0, index_col=0).sort_index()
     logger.info(f"Loaded {len(meta_df)} meta records")
 
     logger.info("Loading metrics...")
-    metrics_df = pd.read_csv("app/data/metrics.tsv", sep="\t",
+    metrics_df = pd.read_csv("data/metrics.tsv", sep="\t",
                              header=0, dtype={"fusion": str, 'nn': str}, na_filter=False)
     logger.info(f"Loaded {len(metrics_df)} meta records")
     # logger.info(metrics_df[(metrics_df['k'] == 10) & (metrics_df['fusion'] == "None")])

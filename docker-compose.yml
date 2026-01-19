@@ -6,6 +6,8 @@ services:
     container_name: msr-backend
     ports:
       - "3000:3000"
+    volumes:
+      - /vps/data:/app/data
     restart: unless-stopped
     environment:
       - PYTHONUNBUFFERED=1
