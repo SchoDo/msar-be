@@ -309,6 +309,8 @@ async def search(query: SearchQuery):
 
     # Embed the query text
     embeddings = l_df
+    if query.type == "Rand":
+        return rand_base(query)
     similarities = get_sim(query.query_text, query.type, query.fusion, query.nn)
     top_k_indices = np.argsort(similarities)[::-1][:query.top_k+1]
     #gets relevant songs of retrieved songs
@@ -369,6 +371,84 @@ async def search(query: SearchQuery):
         query_track=results[0],
         retrieved_tracks=results[1:],
         algorithm=query.type + "|" + query.fusion,
+        metrics=Metrics(
+            precision_at_k=prec,
+            recall_at_k=rec,
+            mrr_at_k=rr,
+            ndcg_at_k=ndcg,
+            coverage_at_k=cov,
+            pop_at_k=pop
+        ),
+        k=query.top_k
+    )
+    return result
+
+def rand_base(query):
+
+    rand = np.random.choice(range(0, len(info_df)), size=query.top_k+1, replace=False)
+    base = info_df["id"][info_df["id"] == query.query_text]
+    ids = info_df["id"].iloc[rand]
+    ids = ids[~ids.index.isin(base.index)]
+    ids = pd.concat([base,ids])
+    top_k_indices = ids.index.values[:query.top_k+1]
+    # gets relevant songs of retrieved songs
+    rel_ret = get_relevant_retrieved(query.query_text, top_k_indices)
+
+    # gets all songs relevant to query
+    genre_row = genre_df[genre_df["id"] == query.query_text]
+    genres = genre_row["genre"].values
+    a = genre_df['genre'].apply(lambda x: any(value in genres[0] for value in x))
+    relevant = genre_df.iloc[a.index[a == True]]
+    rr = calc_reciprocal_rank(query.query_text, top_k_indices)
+    ndcg = calc_dcg(query.query_text, top_k_indices, query.top_k)
+    logger.info(f"NDCG at k={query.top_k} : {ndcg}")
+    pop = calc_pop(query.top_k, top_k_indices)
+    prec = calc_precision(rel_ret, query.top_k)
+    rec = calc_recall(rel_ret, relevant)
+    cov = calc_coverage(top_k_indices[1:])
+    logger.info(f"Pop at k={query.top_k} : {pop}")
+    logger.info(f"Coverage at k ={query.top_k} : {cov}")
+    logger.info(f"Reciprocal Rank: {rr}")
+    logger.info(f"Precision at k={query.top_k} : {prec}")
+    logger.info(f"Recall at k={query.top_k} : {rec}")
+    results = list()
+    embeddings = l_df
+    for idx in top_k_indices[0:]:
+        song_id = embeddings.iloc[idx].name
+
+        # Get song info
+        info_row = info_df[info_df["id"] == song_id]
+        artist = info_row["artist"].values[0] if len(info_row) > 0 else None
+        song = info_row["song"].values[0] if len(info_row) > 0 else None
+        album_name = info_row["album_name"].values[0] if len(info_row) > 0 else None
+
+        # Get URL
+        url_row = url_df[url_df["id"] == song_id]
+        url = url_row["url"].values[0] if len(url_row) > 0 else None
+
+        # Get genre
+        genre_row = genre_df[genre_df["id"] == song_id]
+        genres = genre_row["genre"].values[0]
+
+        # Get popularity
+        popularity = meta_df.loc[song_id].values[1]
+
+        results.append(
+            Song(
+                id=song_id,
+                artist=artist,
+                track=song,
+                album=album_name,
+                youtube_url=url,
+                genres=genres,
+                popularity=popularity,
+                similarity=-1
+            )
+        )
+    result = SearchResult(
+        query_track=results[0],
+        retrieved_tracks=results[1:],
+        algorithm="Rand",
         metrics=Metrics(
             precision_at_k=prec,
             recall_at_k=rec,
@@ -546,6 +626,8 @@ def calc_mean_reciprocal_rank(k,type,fusion,nn):
     return sum(rrs) / len(ids)
 
 def calc_metrics_k(k, type, fusion, nn):
+    if type == "Rand":
+        return calc_rand(k)
     rec = calc_rec_avg(k,type,fusion,nn)
     prec = calc_prec_avg(k,type,fusion,nn)
     ndcg = calc_ndcg_avg(k,type,fusion,nn)
@@ -559,6 +641,46 @@ def calc_metrics_k(k, type, fusion, nn):
         ndcg_at_k=ndcg,
         coverage_at_k=cov_k,
         pop_at_k=pop_k
+    )
+    return metrics
+
+def calc_rand(k):
+    embeddings = l_df
+    idxs = embeddings.index.values
+    rrs = list()
+    songs = list()
+    songs2 = set()
+    sum_ndcg = 0
+    sum_rec = 0
+    sum_prec = 0
+    for id in idxs:
+        rand = np.random.choice(range(0, len(info_df)), size=k + 1, replace=False)
+        base = info_df["id"][info_df["id"] == id]
+        ids = info_df["id"].iloc[rand]
+        ids = ids[~ids.index.isin(base.index)]
+        ids = pd.concat([base, ids])
+        top_k_indices = ids.index.values[:k + 1]
+        rrs.append(calc_reciprocal_rank(id, top_k_indices))
+        metret = meta_df.iloc[top_k_indices[1:]]
+        songs.append(sum(metret.popularity.values) / k)
+        genret = genre_df.iloc[top_k_indices[1:]]
+        songs2.update(genret.id.values)
+        sum_ndcg += calc_dcg(id,top_k_indices,k)
+        # gets relevant songs of retrieved songs
+        rel_ret = get_relevant_retrieved(id, top_k_indices)
+        genre_row = genre_df[genre_df["id"] == id]
+        genres = genre_row["genre"].values
+        a = genre_df.sort_index()['genre'].apply(lambda x: any(value in genres[0] for value in x))
+        rel = genre_df.sort_index().iloc[a.index[a == True]]
+        sum_rec += calc_recall(rel_ret,rel)
+        sum_prec += calc_precision(rel_ret, k)
+    metrics = Metrics(
+        precision_at_k=sum_prec/len(idxs),
+        recall_at_k=sum_rec/len(idxs),
+        mrr_at_k=sum(rrs) / len(idxs),
+        ndcg_at_k=sum_ndcg/len(idxs),
+        coverage_at_k=len(songs2)/len(embeddings),
+        pop_at_k=sum(songs) / len(embeddings)
     )
     return metrics
 
