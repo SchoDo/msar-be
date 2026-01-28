@@ -6,11 +6,13 @@ services:
     container_name: msr-backend
     ports:
       - "3000:3000"
+    volumes:
+      - /vps/data:/app/data
     restart: unless-stopped
     environment:
       - PYTHONUNBUFFERED=1
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:3000/health')"]
       interval: 30s
       timeout: 10s
       retries: 3
